@@ -675,7 +675,12 @@ async function remove(track: MusicTrack, index: number) {
       </div>
     </template>
 
-    <MusicStats :class="player && 'mt-2'" />
+    <MusicStats
+      :class="player && 'mt-2'"
+      :playable="player && canControl"
+      :play-disabled="busy || !online"
+      @play="(target, queueType) => void play(target, queueType)"
+    />
 
     <!-- A form in a dialog has no hero and no face (see "Dialogs" in BRANDING.md). Playing
          closes it, so the snackbar or the move confirmation can be reached; reopening keeps the

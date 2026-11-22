@@ -5,6 +5,7 @@ import { Button, Card, List, ListItem } from 'tailwind-material3'
 
 import ActivityHeatmap from '@/components/ActivityHeatmap.vue'
 import PeriodChips from '@/components/PeriodChips.vue'
+import PlayWithVivy from '@/components/PlayWithVivy.vue'
 import RichTooltip from '@/components/RichTooltip.vue'
 import SupportingSheet from '@/components/SupportingSheet.vue'
 import SkeletonList from '@/components/SkeletonList.vue'
@@ -20,6 +21,7 @@ import {
 import { apiFetch } from '@/lib/api'
 import { discordTextColor } from '@/lib/discord'
 import { absoluteTime, formatDuration, relativeTime } from '@/lib/format'
+import type { MusicQueueType, MusicSource } from '@/lib/music'
 import { useLive } from '@/lib/live'
 import { plural, usePeriod } from '@/lib/period'
 import { rankClass } from '@/lib/rank'
@@ -29,6 +31,29 @@ import { useAsync } from '@/lib/useAsync'
  * The Music page's stats: what members listen to on Spotify (from their Discord presence) and,
  * with VIVY_STATS on, what Vivy played. Neither needs VIVY_CONTROL, so this shows without it.
  */
+
+const props = defineProps<{
+  /** Staff on a page with Vivy's player: each top track gets a Play with Vivy menu. */
+  playable?: boolean
+  /** Vivy is offline or busy with another change. */
+  playDisabled?: boolean
+}>()
+
+const emit = defineEmits<{
+  play: [target: { query: string; source: MusicSource }, queueType: MusicQueueType]
+}>()
+
+/**
+ * Vivy can't play a Spotify link, so a Spotify track is searched on YouTube Music by its title
+ * and artist; a Vivy track goes by its own link when it has one.
+ */
+function playTrack(
+  track: { title: string; artist: string | null; url?: string | null },
+  queueType: MusicQueueType,
+) {
+  const query = track.url ?? [track.title, track.artist].filter(Boolean).join(' ')
+  emit('play', { query: query.slice(0, 500), source: 'ytmsearch' }, queueType)
+}
 
 const route = useRoute()
 const router = useRouter()
@@ -388,12 +413,20 @@ const spotifyUrl = (id: string) => `https://open.spotify.com/track/${id}`
                   </div>
                 </button>
                 <template #trailing>
-                  <RichTooltip
-                    title="Open in Spotify"
-                    :href="spotifyUrl(track.id)"
-                    icon="open_in_new"
-                    narrow
-                  />
+                  <span class="flex items-center">
+                    <PlayWithVivy
+                      v-if="props.playable"
+                      :title="track.title"
+                      :disabled="props.playDisabled"
+                      @play="playTrack(track, $event)"
+                    />
+                    <RichTooltip
+                      title="Open in Spotify"
+                      :href="spotifyUrl(track.id)"
+                      icon="open_in_new"
+                      narrow
+                    />
+                  </span>
                 </template>
               </ListItem>
             </List>
@@ -443,7 +476,7 @@ const spotifyUrl = (id: string) => `https://open.spotify.com/track/${id}`
               <ListItem
                 v-for="(track, index) in shownVivyTracks"
                 :key="track.id"
-                :class="track.url && 'pr-2'"
+                :class="(track.url || props.playable) && 'pr-2'"
                 class="bg-surface-container!"
               >
                 <template #leading>
@@ -487,13 +520,21 @@ const spotifyUrl = (id: string) => `https://open.spotify.com/track/${id}`
                         formatDuration(track.ms)
                       }}</span>
                     </div>
-                    <RichTooltip
-                      v-if="track.url"
-                      title="Open track"
-                      :href="track.url"
-                      icon="open_in_new"
-                      narrow
-                    />
+                    <span v-if="track.url || props.playable" class="flex items-center">
+                      <PlayWithVivy
+                        v-if="props.playable"
+                        :title="track.title"
+                        :disabled="props.playDisabled"
+                        @play="playTrack(track, $event)"
+                      />
+                      <RichTooltip
+                        v-if="track.url"
+                        title="Open track"
+                        :href="track.url"
+                        icon="open_in_new"
+                        narrow
+                      />
+                    </span>
                   </span>
                 </template>
               </ListItem>
